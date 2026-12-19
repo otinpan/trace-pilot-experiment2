@@ -1,0 +1,272 @@
+# Question1
+Navigatorクラスには
+* `blocks_`
+* `row_blocks_`
+* `col_blocks_`
+
+があります。  
+それぞれの役割を説明してください。
+また、なぜわざわざ3種類のデータ構造を持っているのでしょうか。
+
+## 想定解答
+* `std::bitset<N*N> blocks_`: はマスにブロックがあるかどうかを判定するため
+* `std::array<std::vector<int>,N> row_blocks_`: は各行のブロック位置を保存するため
+* `std::array<std::vector<int>,N> col_blocks_`: は各列のブロック位置を保存するため
+
+`slide()`でブロックの位置まで滑走するときに、次のブロックを二分探索で効率的に探せるようにするため。
+
+## 該当箇所
+`Navigator::change_block()`の上にある
+```
+// @trace-pilot d0b54a024abf0bd00d8ee52220a603d60c21a363
+```
+をみるとPROMPTに
+```
+README.mdを見てください。滑走では開始位置からブロックのある位置まで移動します。移動方向にブロック があるかを毎回探索するのは効率が悪いです。なので、移動方向にブロックがあるかを二分探索で調べます。 navigatorで実装します。row_blocks_とcol_blocks_は作りました。change_blockを作れますか
+```
+と保存されている。さらに`Navigator::slide()`をみても
+```
+// @trace-pilot e9c15b09a9b393aa5ed667d6eaf6ae63c7f2a46a
+```
+があり、PROMPTを見ると
+```
+slideを実装してください。二分探索でブロックの位置を見つけるようにして高速化してください。
+```
+と残っている。
+
+# Question2
+`Navigator::bfs()`の返り値である`std::vector<ActionRecord>`の`ActionRecord`には  
+* `type`
+* `pos`
+* `dir`
+
+がある。各変数は何を表すでしょう。また、
+```cpp
+  vector<vector<ActionRecord>> pre(map_size,vector<ActionRecord>(map_size));
+```
+で各マス用の`ActionRecord`を用意しているのはなぜでしょう。最も適しているものを選んでください。
+
+1. 各マスに到達するまでの最短距離を保存するため
+2. 各マスから移動可能な方向を保存するため
+3. 各マスに初めて到達したときの直前の操作を保存し、後から最短経路を復元するため
+4. 行動履歴を保存しておくことで、探索の途中で1手戻ることをできるようにするため
+
+
+
+## 想定解答
+* `type`
+  - move、slide、changeのどの行動をしたか
+  - `MOVE`: 1マス移動
+  - `SLIDE`: 滑走
+  - `CHANGE`: ブロック除去or配置
+* `pos`
+  - 操作を行う前にいた位置
+* `dir`
+  - 操作を行った方向
+
+
+
+## 該当箇所
+`common.h`で定義されている`ActionRecord`を見ると
+```
+// @trace-pilot 6156ba5545d24eed83cf2c50805f2642314a01e8
+```
+がある。ここを見るとGENERATEDに
+```
+ActionRecord に Direction を追加し、Navigator::bfs() が「操作種別、操作前位置、方向」を返すように揃えます。
+```
+と残されている。また、Pair1のPROMPTには
+```
+strategyはsolveでvector<ActionRecord>を返します。ActionRecordは操作の種類であるtypeと操作する前の位置であるposからなります。しかし、この問題では最終的に"操作"と"方向"を出力する必要があります。解決方法は何がありますか。なるべく今の実装を壊したくないです
+```
+と、Pair2のRESPONSEには
+```
+CHANGE はこの方法では復元できません。CHANGE は自分の位置が変わらないので、
+
+from == to
+になり、どの隣接マスを変更したか分からないからです。
+```
+と、Navigatorに操作タイプである`type`と操作を位置である`pos`だけでなく、操作方向である`dir`がある意図が残っている。  
+また、`Navigator::bfs()`内の
+```
+// @trace-pilot ac8f01f4bc9b03667e67f8ccd716b35e27159ec9
+```
+を見るとPROMPTに
+```
+navigatorのbfsではfromからposまでの最短経路を求めます。この間ブロックの位置は更新されません。fromからtoまでの経路を復元し、戻り値でActionRecordとして返したいです。どんな感じになりますか
+```
+と書かれている。このことから、経路復元用に`pre`があることがわかる。
+
+# Question3
+`initial_position.cpp`の`InitialPosition::solve()`の前半では`greedy.cpp`の`Greedy::solve()`と異なる処理をしています。この前半部分では何をしているでしょう。`Greedy()`の処理内容に触れつつ、違いが分かるように説明してください。
+
+## 想定解答
+`Greedy::solve()`ではブロックを一切配置せず、目的地を順にBFSで探索する。  
+対して、`InitialPosition::solve()`では、目的地をめぐる前に、あらかじめ決めた6つの位置へブロックを配置し、ブロックを含んだ盤面で`Greedy::solve()`と同じようにBFSで目的地を順に探索する。
+
+## 該当位置
+`InitialPosition::solve()`内の
+```
+// @trace-pilot 9e7d89e401697620a1ad8a27d74222e869e9526a
+```
+を見るとPair1のPROMPTに
+```
+initial_position::solveではまず6つの場所にブロックを配置します。その後、greedyと同じように全目的地をbfsで最短経路で探索します。問題はありますか
+```
+と残っている。
+```
+    // @trace-pilot d88412184174097e44fa6ebf41f083e9341d898c
+```
+からChatGPTとの会話履歴を見てもPair2のPROMPTに
+```
+沢山通るであろうマスにあらかじめブロックを配置したいです。どのマスに置くべきでしょうか
+```
+と残っている。このことから、ブロックを配置してから`Greedy::solve()`と同じようなことをする意図がわかる。  
+`Greedy::solve()`の
+```
+// @trace-pilot e9c15b09a9b393aa5ed667d6eaf6ae63c7f2a46a
+```
+を見ると、PROMPTに
+```
+Greedy::solve()ではブロックを一切配置せずに、navigatorの幅優先探索を使い、全ての目的地を順番に最小手順でめぐります。やるとしたらどんな感じで実装しますか。
+```
+と残っている。このことから、`Greedy::solve()`では目的地順にBFSで最短経路で探索していることがわかる。
+
+
+# Question4
+`InitialPosition::solve()`では
+```cpp
+    Pos(9, 9),
+    Pos(10,10),
+    Pos(3, 9),
+    Pos(16,10),
+    Pos(9, 3),
+    Pos(10,16),
+```
+の位置にブロックを置いている。この配置方針として最も適切なものを選べ。
+1. 探索可能なマスを減らし、算量を改善するために、適当に6か所ブロックを配置している
+2. 事前に、ブロック無し状態でBFSで各目的地間の最短経路を求め、一番通ったます上位6か所にブロックを配置し、滑走時に止まれる地点を増やしている
+3. 中央付近と、中央から少し離した十字上にブロックを置き、滑走時に止まれる地点を増やしている
+4. 環状にブロックを6か所置き、滑走時に止まれる地点を増やしている
+
+## 想定解答
+3
+
+## 該当箇所
+問題のコードの上に
+```
+    // @trace-pilot d88412184174097e44fa6ebf41f083e9341d898c
+```
+がある。ここでPair1のPROMPTには
+```
+沢山通るであろうマスにあらかじめブロックを配置したいです。どのマスに置くべきでしょうか
+```
+と残っている。PROMPTには
+```
+中央2マス以外にどこら辺に置くべきか提案できますか
+```
+と、GENERATEDには
+```
+はい。中央2マスに加えるなら、中央から少し離した十字状がおすすめです。 例えば中央2マスを
+```
+と残っている。このことから、たくさん通るであろう、中央と少し離れた十字上の6点にブロックを置くことで、滑走時に止まれる地点を増やしていることがわかる
+
+# Question5
+`InitialPosition::solve()`にある次の処理は何のためにあるか
+```cpp
+    if(navigator.get_block(target)){
+      const Pos approach=target+Pos(0,-1);
+      if(!approach.is_on_map() || navigator.get_block(approach)){
+        logger.log("blocked destination has no left approach");
+        break;
+      }
+
+      std::vector<ActionRecord> path=navigator.bfs(current,approach);
+      if(!append_path_or_fail(result,logger,path,current,approach,"blocked destination")){
+        break;
+      }
+
+      navigator.change_block(target);
+      result.emplace_back(ActionRecord{
+        ActionType::CHANGE,
+        approach,
+        Direction::RIGHT,
+      });
+      result.emplace_back(ActionRecord{
+        ActionType::MOVE,
+        approach,
+        Direction::RIGHT,
+      });
+      result.emplace_back(ActionRecord{
+        ActionType::MOVE,
+        target,
+        Direction::LEFT,
+      });
+      navigator.change_block(target);
+      result.emplace_back(ActionRecord{
+        ActionType::CHANGE,
+        approach,
+        Direction::RIGHT,
+      });
+
+      current=approach;
+      continue;
+    }
+```
+
+1. 目的地 (`target`) がブロックと重なっている場合、ブロックの左に移動し、ブロックを削除した後、1つ右に移動し目的地に向かう。その後、1マス移動し元の位置にブロックを置きなおす
+
+2. 目的地 (`target`) がブロックと重なっている場合、ブロックの左に移動し、ブロックを削除した後、1つ右に移動し目的地に向かう。その後、現在地の1つ右のマスにブロックを配置する。
+
+3. 目的地 (`target`) がブロックと重なっている場合、ブロックの左に移動し、ブロックを削除した後、1つ右に移動し目的地に向かう。削除したブロックはそのまま何もしない。
+
+4. 目的地 (`target`) がブロックと重なっている場合、ブロックの左に移動し、ブロックを削除した後、1つ右に移動し目的地に向かう。その後、さらに1マス右に移動したあと左にブロックを置くことで元の位置にブロックを置きなおす
+
+5. 目的地 (`target`) がブロックと重なっている場合、ブロックの左に移動し、ブロックを削除した後、1つ右に移動し目的地に向かう。その後、次の目的地の方向と逆方向にブロックを配置する。
+
+## 想定解答
+1
+
+## 該当箇所
+問題箇所の上にある
+```
+// @trace-pilot 9e7d89e401697620a1ad8a27d74222e869e9526a
+```
+のPROMPTに
+```
+1は致命的ですね。もしブロックと目的地の位置が同じなら、目的地の1つ左を一時的な目的地としてbfsで向かいます。到達したら、右のブロックを削除、右に移動し目的地に到達、左に移動、ブロックを再配置します。できますか
+```
+と残っている。また、その1つ前の会話をみるとRESPONSEに
+```
+としても Navigator::move() / slide() はブロックマスに入れないので、bfs() は空を返します。さらに今のコードは空でも
+
+current = target;
+してしまうので、実際には移動していないのに内部状態だけ目的地にワープします。これは出力が不正になります。
+```
+と書いてある。これらを見ると、初期配置のブロックの位置に目的地が重なっていた場合、
+* 目的地の左に移動
+* ブロック削除
+* 目的地に移動
+* 左に移動
+* 元の位置にブロック配置
+
+をしていることがわかる。
+
+# Question Trace-Pilot
+navigatorクラスのfind_center_block_near_unvisited() (navigator.h: 26行目、navigator.cpp: 202行目) は  
+「ある地点currentから周囲の未訪問の目的地を求めて、その中央地点を求める」  
+ということをしています。しかし、現段階ではまだこの関数はどこからも使用されていません。将来どのようなことを想定して、またはどのような意図でこの実装をしているでしょうか
+
+## 想定解答
+現在位置の周囲 K × K の範囲にある未訪問の目的地を調べ、その平均座標に最も
+近いブロック配置可能なマスを求めることで、未訪問の目的地が集中する領域への
+ブロック配置に利用することを想定している。
+
+## 該当箇所
+`find_center_block_near_unvisited()`の上にある
+```
+// @trace-pilot 93d28c8733ff1ba5cfd88ed7893b36ffd2fb3019
+```
+をクリックするとプロンプト、generatedから意図をくみ取ることが出来る
+
+
